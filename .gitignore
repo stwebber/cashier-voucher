@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+output/
+settings.json
+*.exe
+*.old
+dist/
+build/
+*.new
+forms.json
+forms/
