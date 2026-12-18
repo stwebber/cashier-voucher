@@ -1,0 +1,51 @@
+name: 自動打包 exe 並發布 Releases
+
+# 推到 main 就自動打包 Windows exe 並發布到 GitHub Releases，
+# 同事的 exe 按「檢查更新」會自動下載新版替換（updater.py）。
+# version.py 的 GITHUB_REPO 已填 stwebber/cashier-voucher。
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安裝套件
+        run: pip install -r requirements.txt pyinstaller
+
+      - name: 寫入 build 編號
+        shell: pwsh
+        run: |
+          (Get-Content version.py) -replace 'BUILD_NUMBER = \d+', "BUILD_NUMBER = ${{ github.run_number }}" |
+            Set-Content version.py -Encoding utf8
+          Get-Content version.py
+
+      - name: 讀取版本號
+        id: ver
+        shell: pwsh
+        run: |
+          $line = Select-String -Path version.py -Pattern 'APP_VERSION = "([^"]+)"'
+          "version=$($line.Matches[0].Groups[1].Value)" >> $env:GITHUB_OUTPUT
+
+      - name: 打包 exe
+        run: python -m PyInstaller cashier-voucher.spec --noconfirm --clean
+
+      - name: 發布 Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}-build${{ github.run_number }}
+          name: v${{ steps.ver.outputs.version }} (build ${{ github.run_number }})
+          files: dist/cashier-voucher.exe
+          generate_release_notes: true
